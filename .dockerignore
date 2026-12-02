@@ -1,0 +1,5 @@
+*
+!*.py
+migrate.py
+!requirements.txt
+!Dockerfile

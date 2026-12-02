@@ -1,0 +1,8 @@
+services:
+  api:
+    build: .
+    env_file: .env
+    network_mode: bridge
+    ports:
+      - "${SNAPSHOT_BIND_IP:-127.0.0.1}:30004:8000"
+    restart: unless-stopped

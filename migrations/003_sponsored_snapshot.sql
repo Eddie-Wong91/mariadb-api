@@ -1,0 +1,82 @@
+CREATE TABLE IF NOT EXISTS walmart_sponsored_snapshot_runs (
+    run_id VARCHAR(36) NOT NULL,
+    snapshot_date DATE NOT NULL,
+    source_type ENUM('DINGTALK_DOCUMENT', 'INLINE_DIALOG') NOT NULL,
+    source_reference VARCHAR(255) NULL,
+    document_id VARCHAR(255) NULL,
+    max_pages TINYINT UNSIGNED NOT NULL DEFAULT 3,
+    started_at DATETIME(6) NOT NULL,
+    finished_at DATETIME(6) NULL,
+    status ENUM('SUCCESS', 'PARTIAL_SUCCESS', 'FAILED', 'BLOCKED') NULL,
+    total_batches INT UNSIGNED NOT NULL DEFAULT 0,
+    successful_batches INT UNSIGNED NOT NULL DEFAULT 0,
+    failed_batches INT UNSIGNED NOT NULL DEFAULT 0,
+    blocked_batches INT UNSIGNED NOT NULL DEFAULT 0,
+    total_rows INT UNSIGNED NOT NULL DEFAULT 0,
+    error_code VARCHAR(100) NULL,
+    error_type VARCHAR(100) NULL,
+    error_message TEXT NULL,
+    error_detail LONGTEXT NULL,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (run_id),
+    KEY idx_sponsored_runs_date (snapshot_date),
+    KEY idx_sponsored_runs_unfinished (finished_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS walmart_sponsored_batch_logs (
+    batch_id VARCHAR(36) NOT NULL,
+    run_id VARCHAR(36) NOT NULL,
+    batch_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    keyword VARCHAR(255) NOT NULL,
+    source_rows TEXT NULL,
+    started_at DATETIME(6) NOT NULL,
+    finished_at DATETIME(6) NULL,
+    status ENUM('SUCCESS', 'FAILED', 'BLOCKED') NULL,
+    planned_pages TINYINT UNSIGNED NOT NULL DEFAULT 3,
+    completed_pages TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    result_count INT UNSIGNED NOT NULL DEFAULT 0,
+    discovered_count INT UNSIGNED NOT NULL DEFAULT 0,
+    completion_reason VARCHAR(100) NULL,
+    error_code VARCHAR(100) NULL,
+    error_type VARCHAR(100) NULL,
+    error_message TEXT NULL,
+    error_detail LONGTEXT NULL,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (batch_id),
+    UNIQUE KEY uq_sponsored_batch_run_keyword (run_id, batch_key),
+    KEY idx_sponsored_batch_status (run_id, status),
+    CONSTRAINT fk_sponsored_batch_run FOREIGN KEY (run_id)
+        REFERENCES walmart_sponsored_snapshot_runs (run_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS walmart_sponsored_product_snapshots (
+    snapshot_date DATE NOT NULL,
+    keyword VARCHAR(255) NOT NULL,
+    item_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    run_id VARCHAR(36) NOT NULL,
+    batch_id VARCHAR(36) NOT NULL,
+    title TEXT NOT NULL,
+    product_url TEXT NOT NULL,
+    page_number TINYINT UNSIGNED NOT NULL,
+    page_position INT UNSIGNED NOT NULL,
+    sponsored_rank INT UNSIGNED NOT NULL,
+    rating DECIMAL(2,1) NULL,
+    review_count BIGINT UNSIGNED NULL,
+    current_price DECIMAL(12,2) NULL,
+    was_price DECIMAL(12,2) NULL,
+    discount_rate DECIMAL(9,6) NULL,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (snapshot_date, keyword, item_id),
+    UNIQUE KEY uq_sponsored_snapshot_rank
+        (snapshot_date, keyword, sponsored_rank),
+    KEY idx_sponsored_snapshot_item_date (item_id, snapshot_date),
+    KEY idx_sponsored_snapshot_keyword_date (keyword, snapshot_date),
+    KEY idx_sponsored_snapshot_run (run_id),
+    CONSTRAINT fk_sponsored_snapshot_run FOREIGN KEY (run_id)
+        REFERENCES walmart_sponsored_snapshot_runs (run_id),
+    CONSTRAINT fk_sponsored_snapshot_batch FOREIGN KEY (batch_id)
+        REFERENCES walmart_sponsored_batch_logs (batch_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
